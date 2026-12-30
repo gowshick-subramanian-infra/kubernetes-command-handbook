@@ -69,4 +69,81 @@ kubectl get pods -A -o wide --field-selector=spec.nodeName=<node>
 
 Then on the node: `sudo journalctl -u kubelet --no-pager | tail -50`
 
+## The flow in one view
+
+The same steps as plain text, so you can copy them into your own notes.
+
+```text
+================================================================================
+                             FROM PROBLEM TO CAUSE
+================================================================================
+
+[ 1. A POD HAS A PROBLEM ]
+==========================
+Purpose: Let the status choose the command.
+
+  kubectl get pods -n dev -o wide
+       │
+       ▼
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ 1. Read the Status                                                           │
+│      Pending, ImagePullBackOff   : read the events in describe               │
+│      CreateContainerConfigError  : ConfigMap or Secret is missing            │
+│      CrashLoopBackOff            : logs --previous, and the exit code        │
+│      OOMKilled                   : memory limit is too low, or a leak        │
+│      Running, not Ready          : the readiness probe is failing            │
+└──────┬───────────────────────────────────────────────────────────────────────┘
+       │
+       ▼
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ 2. Read the Events                                                           │
+│    - kubectl describe pod <pod> -n dev                                       │
+└──────┬───────────────────────────────────────────────────────────────────────┘
+       │
+       ▼
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ 3. Read the Logs                                                             │
+│    - kubectl logs <pod> -n dev --previous                                    │
+└──────┬───────────────────────────────────────────────────────────────────────┘
+       │
+       ▼
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ 4. Fix and Check                                                             │
+│    - Change the Deployment, not the pod. Then look at the pods again.        │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+
+[ 2. THE SERVICE DOESN'T ANSWER ]
+=================================
+Purpose: Follow the traffic.
+
+  THE PODS ARE RUNNING
+       │
+       ▼
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ 1. Are the Pods Ready?                                                       │
+│    - kubectl get pods -n dev -l app=web                                      │
+└──────┬───────────────────────────────────────────────────────────────────────┘
+       │
+       ▼
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ 2. Any Addresses Behind the Service?                                         │
+│    - kubectl get endpointslices -n dev -l kubernetes.io/service-name=web     │
+└──────┬───────────────────────────────────────────────────────────────────────┘
+       │
+       ▼
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ 3. Same Labels?                                                              │
+│    - Compare the Service selector with the pod labels.                       │
+└──────┬───────────────────────────────────────────────────────────────────────┘
+       │
+       ▼
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ 4. Anything Blocking It?                                                     │
+│    - kubectl get networkpolicy -n dev                                        │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+================================================================================
+```
+
 [Back to topics](README.md#topics)

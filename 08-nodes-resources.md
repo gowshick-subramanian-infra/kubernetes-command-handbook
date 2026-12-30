@@ -49,4 +49,63 @@ sudo systemctl status kubelet
 sudo journalctl -u kubelet -f
 ```
 
+## The flow in one view
+
+The same steps as plain text, so you can copy them into your own notes.
+
+```text
+================================================================================
+                        TAKE A NODE OUT FOR MAINTENANCE
+================================================================================
+
+[ 1. EMPTY THE NODE ]
+=====================
+Purpose: Move the pods away safely.
+
+  A NODE NEEDS WORK
+       │
+       ▼
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ 1. Look First                                                                │
+│    - kubectl describe node <node>                                            │
+└──────┬───────────────────────────────────────────────────────────────────────┘
+       │
+       ▼
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ 2. Close It                                                                  │
+│    - kubectl cordon <node>                                                   │
+│    - No new pods are placed here. Running pods stay.                         │
+└──────┬───────────────────────────────────────────────────────────────────────┘
+       │
+       ▼
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ 3. Move the Pods                                                             │
+│    - kubectl drain <node> --ignore-daemonsets --delete-emptydir-data         │
+│    - This deletes the temporary (emptyDir) data of those pods.               │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+
+[ 2. BRING IT BACK ]
+====================
+Purpose: Open the node again.
+
+  THE WORK IS DONE
+       │
+       ▼
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ 1. Check the Node                                                            │
+│    - kubectl get nodes                                                       │
+│    - It should be Ready.                                                     │
+└──────┬───────────────────────────────────────────────────────────────────────┘
+       │
+       ▼
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ 2. Open It                                                                   │
+│    - kubectl uncordon <node>                                                 │
+│    - Forget this, and the node stays empty.                                  │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+================================================================================
+```
+
 [Back to topics](README.md#topics)
